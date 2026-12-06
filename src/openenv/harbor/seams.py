@@ -160,6 +160,7 @@ class Seam:
     # The agent runs in OUR process (terminus-2, computer-1, a host-side agent of your own) and makes
     # its model calls from here, so the proxy's loopback address reaches it: no public forward needed.
     host_side: bool = False
+    preserve_model_org: bool = False
     status: str = "untested"
     notes: str = ""
 
@@ -175,13 +176,15 @@ class Seam:
         """-> (model_name, AgentConfig.kwargs, AgentConfig.env, os.environ vars).
 
         `model` is normalised through `agent_facing_model` first, so a served id like
-        `Qwen/Qwen3.5-9B` cannot leak an extra slash into a harness's model string.
+        `Qwen/Qwen3.5-9B` cannot leak an extra slash into a harness's model string (unless
+        `preserve_model_org=True`, needed when the harness looks up HF org/repo model profiles).
 
         A `step_limit` this seam cannot express is WARNED about rather than dropped: silently ignoring
         it would let a caller believe its rollouts are bounded when they are not, and the symptom
         surfaces much later as an OOM in the loss step.
         """
-        model = agent_facing_model(model)
+        if not self.preserve_model_org:
+            model = agent_facing_model(model)
         fmt = {"base_url": base_url, "session": session, "model": model}
         agent_env = {k: v.format(**fmt) for k, v in self.agent_env.items()}
         proc_env = {k: v.format(**fmt) for k, v in self.env.items()}
@@ -871,6 +874,49 @@ SEAMS: dict[str, Seam] = {
             "GOOGLE_API_KEY": "{session}",
         },
         notes="Google Antigravity SDK; takes the gemini-cli seam, not an OpenAI one.",
+    ),
+    "fast-agent": Seam(
+        name="fast-agent",
+        status="untested",
+        dialect="openai_chat",
+        import_path="harbor.agents.installed.fast_agent:FastAgent",
+        preserve_model_org=True,
+        model_fmt="generic/{model}",
+        agent_env={
+            "GENERIC_API_KEY": "{session}",
+            "GENERIC_BASE_URL": "{base_url}/v1",
+        },
+        kwargs=lambda base_url, session, model: {
+            "version": "0.10.80",
+            "fast_agent_model": f"generic.{model}?ptc=off",
+            "base_url": f"{base_url}/v1",
+            "shell": True,
+            "quiet": True,
+            "llm_retries": 0,
+        },
+        notes="fast-agent 0.10.80 (PTC off) via Harbor FastAgent adapter, preserving org/repo for ModelDatabase lookup.",
+    ),
+    "fast-agent-ptc": Seam(
+        name="fast-agent-ptc",
+        status="untested",
+        dialect="openai_chat",
+        import_path="harbor.agents.installed.fast_agent:FastAgent",
+        preserve_model_org=True,
+        model_fmt="generic/{model}",
+        agent_env={
+            "GENERIC_API_KEY": "{session}",
+            "GENERIC_BASE_URL": "{base_url}/v1",
+        },
+        kwargs=lambda base_url, session, model: {
+            "version": "0.10.80",
+            "extras": ["ptc"],
+            "fast_agent_model": f"generic.{model}?ptc=on",
+            "base_url": f"{base_url}/v1",
+            "shell": True,
+            "quiet": True,
+            "llm_retries": 0,
+        },
+        notes="fast-agent 0.10.80 (PTC on, exec_sandbox) via Harbor FastAgent adapter, preserving org/repo for ModelDatabase lookup.",
     ),
 }
 
