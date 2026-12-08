@@ -377,6 +377,30 @@ def _terminus(base_url: str, session: str, model: str) -> dict[str, Any]:
     }
 
 
+def _fast_agent_model_spec(model: str, *, ptc: str) -> str:
+    """Build fast-agent generic.<model> spec with ModelDatabase profile & long streaming timeout.
+
+    OpenEnv's capture proxy rewrites `body["model"]` to the served model name before forwarding
+    to vLLM, so `fast_agent_model` should carry the canonical Hub org/repo (e.g. `Qwen/Qwen4-35B-A3B`)
+    rather than a local serve-copy path (`/tmp/Qwen4-35B-A3B`) so fast-agent's ModelDatabase matches
+    and preserves `reasoning_content` across multi-turn history.
+    """
+    profile = os.environ.get("OPENENV_FAST_AGENT_MODEL_PROFILE", "").strip()
+    if not profile:
+        if model.startswith("/") and model.rstrip("/").endswith("Qwen4-35B-A3B"):
+            profile = "Qwen/Qwen4-35B-A3B"
+        else:
+            profile = model
+    params = [f"ptc={ptc}"]
+    reasoning = os.environ.get("OPENENV_FAST_AGENT_REASONING", "").strip()
+    if reasoning:
+        params.append(f"reasoning={reasoning}")
+    streaming_timeout = os.environ.get("OPENENV_FAST_AGENT_STREAMING_TIMEOUT", "900").strip()
+    if streaming_timeout:
+        params.append(f"streaming_timeout={streaming_timeout}")
+    return f"generic.{profile}?{'&'.join(params)}"
+
+
 SEAMS: dict[str, Seam] = {
     # --- priority order for bring-up ---------------------------------------
     "opencode": Seam(
@@ -952,13 +976,13 @@ SEAMS: dict[str, Seam] = {
         },
         kwargs=lambda base_url, session, model: {
             "version": "0.10.80",
-            "fast_agent_model": f"generic.{model}?ptc=off",
+            "fast_agent_model": _fast_agent_model_spec(model, ptc="off"),
             "base_url": f"{base_url}/v1",
             "shell": True,
             "quiet": True,
-            "llm_retries": 0,
+            "llm_retries": int(os.environ.get("OPENENV_FAST_AGENT_LLM_RETRIES", "2")),
         },
-        notes="fast-agent 0.10.80 (PTC off) via Harbor FastAgent adapter, preserving org/repo for ModelDatabase lookup.",
+        notes="fast-agent 0.10.80 (PTC off) via Harbor FastAgent adapter with ModelDatabase profile & 900s streaming timeout.",
     ),
     "fast-agent-ptc": Seam(
         name="fast-agent-ptc",
@@ -974,13 +998,13 @@ SEAMS: dict[str, Seam] = {
         kwargs=lambda base_url, session, model: {
             "version": "0.10.80",
             "extras": ["ptc"],
-            "fast_agent_model": f"generic.{model}?ptc=on",
+            "fast_agent_model": _fast_agent_model_spec(model, ptc="on"),
             "base_url": f"{base_url}/v1",
             "shell": True,
             "quiet": True,
-            "llm_retries": 0,
+            "llm_retries": int(os.environ.get("OPENENV_FAST_AGENT_LLM_RETRIES", "2")),
         },
-        notes="fast-agent 0.10.80 (PTC on, exec_sandbox) via Harbor FastAgent adapter, preserving org/repo for ModelDatabase lookup.",
+        notes="fast-agent 0.10.80 (PTC on, exec_sandbox) via Harbor FastAgent adapter with ModelDatabase profile & 900s streaming timeout.",
     ),
 }
 
