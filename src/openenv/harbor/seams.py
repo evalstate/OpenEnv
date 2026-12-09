@@ -398,6 +398,14 @@ def _fast_agent_model_spec(model: str, *, ptc: str) -> str:
     streaming_timeout = os.environ.get("OPENENV_FAST_AGENT_STREAMING_TIMEOUT", "900").strip()
     if streaming_timeout:
         params.append(f"streaming_timeout={streaming_timeout}")
+    compact_at = os.environ.get("OPENENV_FAST_AGENT_COMPACT_AT", "").strip()
+    compaction = os.environ.get("OPENENV_FAST_AGENT_COMPACTION", "").strip()
+    if compact_at and not compaction:
+        compaction = "client"
+    if compaction:
+        params.append(f"compaction={compaction}")
+    if compact_at:
+        params.append(f"compact_at={compact_at}")
     return f"generic.{profile}?{'&'.join(params)}"
 
 
