@@ -395,9 +395,12 @@ def _fast_agent_model_spec(model: str, *, ptc: str) -> str:
     reasoning = os.environ.get("OPENENV_FAST_AGENT_REASONING", "").strip()
     if reasoning:
         params.append(f"reasoning={reasoning}")
-    streaming_timeout = os.environ.get("OPENENV_FAST_AGENT_STREAMING_TIMEOUT", "900").strip()
+    streaming_timeout = os.environ.get("OPENENV_FAST_AGENT_STREAMING_TIMEOUT", "").strip()
     if streaming_timeout:
         params.append(f"streaming_timeout={streaming_timeout}")
+    context_window = os.environ.get("OPENENV_FAST_AGENT_CONTEXT_WINDOW", "").strip()
+    if context_window:
+        params.append(f"context_window={context_window}")
     compact_at = os.environ.get("OPENENV_FAST_AGENT_COMPACT_AT", "").strip()
     compaction = os.environ.get("OPENENV_FAST_AGENT_COMPACTION", "").strip()
     if compact_at and not compaction:
@@ -983,7 +986,7 @@ SEAMS: dict[str, Seam] = {
             "GENERIC_BASE_URL": "{base_url}/v1",
         },
         kwargs=lambda base_url, session, model: {
-            "version": "0.10.80",
+            "version": os.environ.get("OPENENV_FAST_AGENT_VERSION", "0.10.81"),
             "fast_agent_model": _fast_agent_model_spec(model, ptc="off"),
             "base_url": f"{base_url}/v1",
             "shell": True,
@@ -1004,7 +1007,7 @@ SEAMS: dict[str, Seam] = {
             "GENERIC_BASE_URL": "{base_url}/v1",
         },
         kwargs=lambda base_url, session, model: {
-            "version": "0.10.80",
+            "version": os.environ.get("OPENENV_FAST_AGENT_VERSION", "0.10.81"),
             "extras": ["ptc"],
             "fast_agent_model": _fast_agent_model_spec(model, ptc="on"),
             "base_url": f"{base_url}/v1",
